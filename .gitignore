@@ -1,0 +1,39 @@
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# Logs and temporary files
+*.log
+tmp/
+
+# Environment
+.env
+.env.*
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Data and results (results go to an external disk, never to the repository)
+data/
+resultados/
+*.nc
+*.parquet
+
+# Internal material, not for the public repository
+# (examples/goc/ uses the GOC BGM, which is not public yet)
+docs/interno/
+examples/goc/
+scratch/
+CLAUDE.md

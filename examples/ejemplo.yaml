@@ -1,0 +1,54 @@
+# Ejemplo de configuración. Copiar y cambiar las rutas y los grupos.
+# Profundidades en metros, positivas hacia abajo; edades en días.
+
+hydro:
+  # archivos mensuales de CROCO (avg o his); el nombre debe contener YaaaaMmm
+  files: /ruta/a/croco/croco_avg_Y*.nc
+  grid: /ruta/a/croco/croco_grd.nc   # se usan lon_psi, lat_psi, mask_rho, h
+  time_origin: "2000-01-01"          # fecha desde la que cuenta el tiempo de CROCO
+
+bgm:
+  path: /ruta/a/modelo.bgm
+  boundary_boxes: [0, 3, 11]         # cajas de borde: no desovan ni reciben larvas
+
+output: /ruta/a/resultados/dispersion
+years: [2020, 2021, 2022, 2023, 2024, 2025]
+
+release:
+  particles_per_box: 50              # por caja y fecha de liberación
+  seed: 1
+
+physics:
+  dt_minutes: 30
+  output_hours: 6                    # también es la resolución con que se detecta el asentamiento
+  kh: 1.0                            # difusividad horizontal (m2/s) del paseo aleatorio
+  kz: 0.0                            # difusividad vertical (m2/s)
+  surface_margin: 0.5
+  bottom_margin: 1.0
+
+groups:
+  # larva pasiva, con competencia por edad
+  - name: pasiva
+    spawning_months: [3, 4, 5]
+    release_every_days: 5
+    release_depth: [0, 20]
+    min_age_days: 15                 # edad desde la que puede asentarse
+    max_age_days: 30                 # las que no se asentaron mueren a esta edad
+    mortality_per_day: 0.1           # mortalidad instantánea constante (peso exp(-M·edad))
+    settlement_box_depth: [0, 200]   # asienta en cajas con profundidad media en este rango
+
+  # larva con migración vertical diaria en el segundo estadio y competencia por grados-día
+  - name: migradora
+    spawning_months: [6, 7, 8]
+    release_every_days: 5
+    release_depth: [0, 10]
+    min_age_days: 10
+    min_degree_days: 300             # además de la edad mínima
+    degree_days_base: 10
+    max_age_days: 45
+    mortality_per_day: 0.15
+    spawning_box_depth: [0, 100]
+    settlement_boxes: [20, 21, 22, 40, 41]
+    stages:                          # rango de profundidad preferido de día y de noche
+      - {until_age_days: 7, day_depth: [0, 15], night_depth: [0, 15], swim_speed: 0.001}
+      - {until_age_days: 45, day_depth: [40, 80], night_depth: [0, 20], swim_speed: 0.005}

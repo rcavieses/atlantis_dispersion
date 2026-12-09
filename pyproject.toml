@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "atlantis-dispersion"
+dynamic = ["version"]
+description = "Larval dispersal with Parcels on CROCO output, summarised as connectivity between ATLANTIS boxes"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+authors = [{ name = "Ricardo Cavieses" }]
+requires-python = ">=3.11"
+dependencies = [
+  "parcels>=4.0.4,<5",
+  "numpy",
+  "pandas",
+  "xarray",
+  "dask",
+  "netCDF4",
+  "pyarrow",
+  "polars",
+  "shapely>=2",
+  "pyproj",
+  "scipy",
+  "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+plot = ["matplotlib"]
+
+[project.scripts]
+atlantis-dispersion = "atlantis_dispersion.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "atlantis_dispersion.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
