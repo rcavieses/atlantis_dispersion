@@ -96,3 +96,35 @@ def test_particles_leaving_the_domain_are_removed(synthetic, bad):
                                y=[LAT0 + 0.2, LAT0 + 0.2], z=[10.0, 10.0], t=[t0, t0])
     pset.execute(kernels(g), runtime=np.timedelta64(2, "h"), dt=np.timedelta64(1, "h"), verbose_progress=False)
     assert len(pset) == 1
+
+
+def test_vertical_diffusion_stays_well_mixed(synthetic):
+    """With kz > 0, reflection at the surface and bottom keeps a uniform depth
+    distribution: no pile-up at the limits of the column."""
+    from atlantis_dispersion.behaviour import add_context, kernels
+    from atlantis_dispersion.config import Group, Physics
+    from atlantis_dispersion.simulate import DOMAIN_EDGE, particle_class
+
+    files = sorted(synthetic["dir"].glob("croco_avg_*.nc"))
+    ds = croco.open_croco(files, synthetic["grid"])
+    ds["u"] = ds["u"] * 0.0
+    fs = parcels.FieldSet.from_sgrid_conventions(croco.to_sgrid(ds))
+    for name in ("temp", "seafloor", "zeta", "land"):
+        getattr(fs, name).interp_method = parcels.interpolators.CGrid_Tracer()
+    fs.U.grid.z_interp_method = parcels.interpolators.XVerticalCoordinateConstant()
+    cells = croco.Cells.from_dataset(ds)
+    g = Group(name="g", spawning_months=[1], release_every_days=1, release_depth=[0, 10], max_age_days=10)
+    add_context(fs, g, Physics(kh=0.0, kz=0.03), croco.domain(ds), DOMAIN_EDGE, cells)
+    n = 2000
+    rng = np.random.default_rng(0)
+    t0 = np.datetime64("2020-01-02T00:00")
+    pset = parcels.ParticleSet(fieldset=fs, pclass=particle_class(), x=rng.uniform(-109.9, -109.6, n),
+                               y=rng.uniform(25.1, 25.4, n), z=np.full(n, 5.0), t=np.full(n, t0))
+    np.random.seed(1)
+    pset.execute(kernels(g), runtime=np.timedelta64(3, "D"), dt=np.timedelta64(30, "m"), verbose_progress=False)
+    z = np.asarray(pset.z)
+    top, bottom = 0.5, 99.0
+    assert np.mean((z <= top + 1e-3) | (z >= bottom - 1e-3)) < 0.01
+    # uniform over [0.5, 99]: each tenth of the column holds about 10 %
+    counts, _ = np.histogram(z, bins=np.linspace(top, bottom, 11))
+    assert counts.min() / n > 0.07 and counts.max() / n < 0.13

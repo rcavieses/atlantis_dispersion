@@ -82,6 +82,9 @@ def particle_class():
             parcels.Variable("age", dtype=np.float32, initial=0.0),  # days
             parcels.Variable("temp", dtype=np.float32, initial=np.nan),
             parcels.Variable("degree_days", dtype=np.float32, initial=0.0),
+            # diffusive displacement of the current step (degrees), see behaviour.diffuse
+            parcels.Variable("kx", dtype=np.float64, initial=0.0, to_write=False),
+            parcels.Variable("ky", dtype=np.float64, initial=0.0, to_write=False),
         ]
     )
 

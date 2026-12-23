@@ -81,8 +81,8 @@ Los kernels, en este orden:
 6. `boundaries`:
    - las larvas que pasan `max_age_days` mueren;
    - las partículas a menos de 0.05° del borde del dominio salen por el borde abierto y se eliminan;
-   - un paso que terminaría en tierra se cancela;
-   - la profundidad se mantiene entre la superficie libre y el fondo de la columna del modelo, con los márgenes `surface_margin` y `bottom_margin`;
+   - un paso que terminaría en tierra se intenta de nuevo sin su parte difusiva y, si aun así termina en tierra, se cancela. Así la difusión no frena la advección junto a la costa;
+   - la profundidad se refleja en la superficie libre y en el fondo de la columna del modelo, con los márgenes `surface_margin` y `bottom_margin`. Recortarla acumularía partículas en esos límites cuando hay difusión vertical;
    - si Parcels no pudo muestrear el campo, el paso horizontal se reemplaza por un empujón al azar de cerca de 1 m. Esto pasa cuando el punto medio de RK2 cae bajo el fondo de una celda vecina menos profunda, o cuando la partícula queda justo sobre el borde de una celda, donde la búsqueda de Parcels falla.
 
 La celda de tierra y la profundidad del fondo se buscan con el punto rho más cercano, sin búsqueda vertical. El muestreo de Parcels devuelve 0 cuando la profundidad pedida queda fuera de la columna, y eso escondería la tierra.
@@ -104,7 +104,7 @@ La mortalidad no elimina partículas: cada larva asentada lleva el peso `exp(-mo
 
 ## Rendimiento
 
-En el Golfo de California (malla de 301 × 439 × 32, archivos `avg` mensuales de unos 6 GB), 1920 larvas seguidas durante 41 días con pasos de 30 min tardan unos 100 s en una máquina de 8 núcleos. Buena parte del tiempo es la lectura de los campos. `--jobs N` corre N combinaciones de grupo y año en paralelo.
+En el Golfo de California (malla de 301 × 439 × 32, archivos `avg` mensuales de unos 6 GB), con pasos de 30 min, el costo es de unos 60 µs por partícula y paso en una máquina de 8 núcleos: 4800 larvas seguidas 28 días tardan unos 6 min. Cada proceso usa unos 7 GB de memoria. La mayor parte del tiempo es la búsqueda vertical de Parcels en la columna de profundidad, que cambia con el tiempo. `--jobs N` corre N combinaciones de grupo y año en paralelo.
 
 ## Decisiones pendientes
 
@@ -117,6 +117,7 @@ En el Golfo de California (malla de 301 × 439 × 32, archivos `avg` mensuales d
 
 ## Cambios
 
+- **2026-12-23**: reflexión vertical en la superficie y el fondo (con difusión vertical, recortar acumulaba partículas en los límites; lo prueba `test_vertical_diffusion_stays_well_mixed`); un paso hacia tierra se reintenta sin su parte difusiva antes de cancelarlo.
 - **2026-12-09**: primera versión con Parcels 4.0.4: lector CROCO con nodos psi, liberación por caja, comportamiento vertical por estadio con migración diaria, bordes, asentamiento a posteriori, mortalidad como peso y matrices de conectividad. Probada con una corrida corta sobre la serie CROCO del Golfo de California (enero de 2020).
 
 ## Licencia

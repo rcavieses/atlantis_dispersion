@@ -18,8 +18,9 @@ Order of the kernels in a run (see :func:`kernels`):
    of the model domain leave it (removed); a sampling error (e.g. the RK2
    midpoint below the bottom of a shallower cell, or a particle exactly on a
    cell edge) replaces the horizontal step by a random nudge of about 1 m; a
-   step that would end on land is cancelled; depth is kept between the free
-   surface and the bottom of the model column.
+   step that would end on land is retried without its diffusive part and,
+   if still on land, cancelled; depth is reflected at the free surface and at
+   the bottom of the model column.
 """
 
 from __future__ import annotations
@@ -127,8 +128,15 @@ def diffuse(particles, fieldset):  # pragma: no cover
     n = len(particles.x)
     if fieldset.kh > 0:
         s = np.sqrt(2.0 * fieldset.kh * dt)
-        particles.dx += np.random.normal(0.0, 1.0, n) * s / (fieldset.deg2m * np.cos(np.deg2rad(particles.y)))
-        particles.dy += np.random.normal(0.0, 1.0, n) * s / fieldset.deg2m
+        kx = np.random.normal(0.0, 1.0, n) * s / (fieldset.deg2m * np.cos(np.deg2rad(particles.y)))
+        ky = np.random.normal(0.0, 1.0, n) * s / fieldset.deg2m
+    else:
+        kx = ky = np.zeros(n)
+    # kept apart so that ``boundaries`` can drop only the diffusive part of a step onto land
+    particles.kx = kx
+    particles.ky = ky
+    particles.dx += kx
+    particles.dy += ky
     if fieldset.kz > 0:
         particles.dz += np.random.normal(0.0, 1.0, n) * np.sqrt(2.0 * fieldset.kz * dt)
 
@@ -155,7 +163,13 @@ def boundaries(particles, fieldset):  # pragma: no cover
     particles.dy = np.where(fix, np.random.uniform(-nudge, nudge, n), particles.dy)
     particles.dz = np.where(fix | ~np.isfinite(particles.dz), 0.0, particles.dz)
 
+    # a step onto land: first try it without its diffusive part, then cancel it
     cells = fieldset.cells
+    x1 = np.where(keep, particles.x + particles.dx, particles.x)
+    y1 = np.where(keep, particles.y + particles.dy, particles.y)
+    on_land = keep & cells.land[cells.index(x1, y1)]
+    particles.dx = np.where(on_land, particles.dx - particles.kx, particles.dx)
+    particles.dy = np.where(on_land, particles.dy - particles.ky, particles.dy)
     x1 = np.where(keep, particles.x + particles.dx, particles.x)
     y1 = np.where(keep, particles.y + particles.dy, particles.y)
     on_land = keep & cells.land[cells.index(x1, y1)]
@@ -170,7 +184,12 @@ def boundaries(particles, fieldset):  # pragma: no cover
     zeta = np.nan_to_num(fieldset.zeta[t1, 0.5 * h, y1, x1])
     top = -zeta + fieldset.surface_margin
     bottom = np.maximum(h - fieldset.bottom_margin, top)
-    z1 = np.clip(particles.z + particles.dz, top, bottom)
+    # reflect at the surface and the bottom (clipping would pile particles up there
+    # under vertical diffusion), then clip whatever a single reflection leaves out
+    z1 = particles.z + particles.dz
+    z1 = np.where(z1 < top, 2.0 * top - z1, z1)
+    z1 = np.where(z1 > bottom, 2.0 * bottom - z1, z1)
+    z1 = np.clip(z1, top, bottom)
     particles.dz = np.where(keep, z1 - particles.z, 0.0)
 
     state = np.where(err, _SUCCESS, particles.state)

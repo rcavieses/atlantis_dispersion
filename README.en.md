@@ -81,8 +81,8 @@ The kernels, in this order:
 6. `boundaries`:
    - larvae past `max_age_days` die;
    - particles less than 0.05° from the edge of the domain leave through the open boundary and are removed;
-   - a step that would end on land is cancelled;
-   - depth is kept between the free surface and the bottom of the model column, with the margins `surface_margin` and `bottom_margin`;
+   - a step that would end on land is retried without its diffusive part and, if it still ends on land, cancelled. This way diffusion does not hold back advection along the coast;
+   - depth is reflected at the free surface and at the bottom of the model column, with the margins `surface_margin` and `bottom_margin`. Clipping would pile particles up at those limits under vertical diffusion;
    - if Parcels could not sample the field, the horizontal step is replaced by a random nudge of about 1 m. This happens when the RK2 midpoint falls below the bottom of a shallower neighbouring cell, or when the particle sits exactly on a cell edge, where Parcels' search fails.
 
 Land cells and bottom depth are looked up by the nearest rho point, with no vertical search. Parcels' sampling returns 0 when the depth asked for is outside the column, and that would hide land.
@@ -104,7 +104,7 @@ Mortality does not remove particles: each settled larva carries the weight `exp(
 
 ## Performance
 
-In the Gulf of California (301 × 439 × 32 grid, monthly `avg` files of about 6 GB), 1920 larvae tracked for 41 days with 30 min steps take about 100 s on an 8-core machine. Much of the time is spent reading the fields. `--jobs N` runs N group-year combinations in parallel.
+In the Gulf of California (301 × 439 × 32 grid, monthly `avg` files of about 6 GB), with 30 min steps, the cost is about 60 µs per particle and step on an 8-core machine: 4800 larvae tracked for 28 days take about 6 min. Each process uses about 7 GB of memory. Most of the time goes to Parcels' vertical search in the time-varying depth column. `--jobs N` runs N group-year combinations in parallel.
 
 ## Pending decisions
 
@@ -117,6 +117,7 @@ In the Gulf of California (301 × 439 × 32 grid, monthly `avg` files of about 6
 
 ## Changes
 
+- **2026-12-23**: vertical reflection at the surface and the bottom (under vertical diffusion, clipping piled particles up at the limits; checked by `test_vertical_diffusion_stays_well_mixed`); a step onto land is retried without its diffusive part before being cancelled.
 - **2026-12-09**: first version with Parcels 4.0.4: CROCO reader with psi nodes, release by box, vertical behaviour by stage with diel migration, edges, settlement after tracking, mortality as a weight, and connectivity matrices. Tested with a short run on the Gulf of California CROCO series (January 2020).
 
 ## License
